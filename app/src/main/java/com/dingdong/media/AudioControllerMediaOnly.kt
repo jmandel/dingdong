@@ -15,10 +15,11 @@ class AudioControllerMediaOnly(private val ctx: Context) {
 
   private var savedMusicVol: Int = am.getStreamVolume(AudioManager.STREAM_MUSIC)
   private val savedMute: Boolean = am.isStreamMute(AudioManager.STREAM_MUSIC)
+  private var alertVol = -1
   private var focus: AudioFocusRequest? = null
   private var wake: PowerManager.WakeLock? = null
 
-  fun prepare(targetMinPercent: Int? = null) {
+  fun prepare(targetPercent: Int? = null) {
     val pm = ctx.getSystemService(PowerManager::class.java)
     val wakeDuration = PolicyStore.getWakeDuration() * 1000L
     wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dingdong:play").apply {
@@ -32,16 +33,14 @@ class AudioControllerMediaOnly(private val ctx: Context) {
     }
 
     val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-    val minVolumePercent = targetMinPercent ?: PolicyStore.getMinVolumePercent()
-    val minTarget = max(1, (maxVol * (minVolumePercent / 100.0)).roundToInt())
-    // Media is often turned down or muted at night; raise it to the floor so
-    // the alert is actually audible, not only when it sits at exactly zero.
+    val percent = targetPercent ?: PolicyStore.getAlertVolumePercent()
+    // Media volume is wherever music or video last left it: muted at night, or
+    // loud from a video. Play the alert at exactly the chosen level either way.
+    alertVol = max(1, (maxVol * (percent / 100.0)).roundToInt())
     if (am.isStreamMute(AudioManager.STREAM_MUSIC)) {
       am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
     }
-    if (am.getStreamVolume(AudioManager.STREAM_MUSIC) < minTarget) {
-      am.setStreamVolume(AudioManager.STREAM_MUSIC, minTarget, 0)
-    }
+    am.setStreamVolume(AudioManager.STREAM_MUSIC, alertVol, 0)
 
     val attrs = AudioAttributes.Builder()
       .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -60,8 +59,11 @@ class AudioControllerMediaOnly(private val ctx: Context) {
     if (PolicyStore.getRestoreVolume()) {
       // Delay before restoring volume
       Thread.sleep(PolicyStore.getVolumeRestoreDelay() * 1000L)
-      am.setStreamVolume(AudioManager.STREAM_MUSIC, savedMusicVol, 0)
-      if (savedMute) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+      // If the volume was changed during the alert, that choice stands.
+      if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == alertVol) {
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, savedMusicVol, 0)
+        if (savedMute) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+      }
     }
     focus?.let { am.abandonAudioFocusRequest(it) }
     wake?.let { if (it.isHeld) it.release() }

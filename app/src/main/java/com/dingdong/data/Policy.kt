@@ -13,7 +13,7 @@ data class Policy(
   val rules: List<Rule>,
   val sound: String = "alarmed",
   val repeat: Int = 1,
-  val minVolumePercent: Int = 10,
+  val alertVolumePercent: Int = 10,
   val restoreVolume: Boolean = true,
   val restoreDelay: Int = 3,
   val wakeDuration: Int = 7,
@@ -82,7 +82,7 @@ data class Policy(
     put("rules", JSONArray(rules.map { it.toJson() }))
     put("sound", sound)
     put("repeat", repeat)
-    put("minVolumePercent", minVolumePercent)
+    put("alertVolumePercent", alertVolumePercent)
     put("restoreVolume", restoreVolume)
     put("restoreDelay", restoreDelay)
     put("wakeDuration", wakeDuration)
@@ -113,7 +113,7 @@ data class Policy(
     val onOff = { v: Boolean -> if (v) "on" else "off" }
     setting("Sound", sound, next.sound)
     setting("Plays", repeat, next.repeat) { "${it}×" }
-    setting("Minimum volume", minVolumePercent, next.minVolumePercent) { "$it%" }
+    setting("Alert volume", alertVolumePercent, next.alertVolumePercent) { "$it%" }
     setting("Restore volume afterwards", restoreVolume, next.restoreVolume, onOff)
     setting("Restore delay", restoreDelay, next.restoreDelay) { "${it}s" }
     setting("Keep awake for", wakeDuration, next.wakeDuration) { "${it}s" }
@@ -126,13 +126,15 @@ data class Policy(
   companion object {
     fun normalize(s: String): String = s.lowercase().filter { it.isLetterOrDigit() }
 
-    private val TOP_KEYS = setOf("version", "rules", "sound", "repeat", "minVolumePercent", "restoreVolume",
+    private val TOP_KEYS = setOf("version", "rules", "sound", "repeat", "alertVolumePercent", "restoreVolume",
       "restoreDelay", "wakeDuration", "vibrate", "logging", "logRetentionHours")
     private val RULE_KEYS = setOf("name", "enabled", "app", "from", "textAny", "textAll", "call")
 
     /** Parses and strictly validates a policy; throws [IllegalArgumentException] saying what's wrong. */
     fun parse(json: String): Policy {
       val o = try { JSONObject(json) } catch (e: JSONException) { throw IllegalArgumentException("Not valid JSON: ${e.message}") }
+      // Policies saved before the minimum became a fixed alert volume
+      if (o.has("minVolumePercent") && !o.has("alertVolumePercent")) o.put("alertVolumePercent", o.remove("minVolumePercent"))
       (o.keys().asSequence().toSet() - TOP_KEYS).firstOrNull()?.let { bad("Unknown setting \"$it\"") }
       (TOP_KEYS - o.keys().asSequence().toSet()).firstOrNull()?.let { bad("Missing \"$it\"") }
       if (o.opt("version") != 1) bad("\"version\" must be 1")
@@ -146,7 +148,7 @@ data class Policy(
         rules = rules,
         sound = str(o, "sound").also { if (it != "custom" && soundIds.isNotEmpty() && it !in soundIds) bad("Unknown sound \"$it\"") },
         repeat = int(o, "repeat", 1..5),
-        minVolumePercent = int(o, "minVolumePercent", 0..100),
+        alertVolumePercent = int(o, "alertVolumePercent", 0..100),
         restoreVolume = bool(o, "restoreVolume"),
         restoreDelay = int(o, "restoreDelay", 0..10),
         wakeDuration = int(o, "wakeDuration", 0..20),

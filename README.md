@@ -10,7 +10,7 @@ Break through silent mode for important calls and notifications on Android.
 - **36 Built-in Sounds**: High-quality notification sounds from the akx/Notifications collection
 - **Custom Sounds**: Add your own MP3 files
 - **Advanced Configuration**:
-  - Minimum volume level (1-100%)
+  - Alert volume (1-100%): media is set to this for the alert, then restored
   - Volume restore delay (0-10 seconds)
   - Sound repeat count (1-5 times)
   - Wake lock duration (1-20 seconds)
@@ -25,7 +25,7 @@ Break through silent mode for important calls and notifications on Android.
 ## Alert Rules
 
 DingDong's whole configuration is one JSON **policy**: a list of rules plus
-the alert settings (sound, repeat, minimum volume, and so on). The settings
+the alert settings (sound, repeat, alert volume, and so on). The settings
 screen edits the same policy, so anything set by hand can be set by JSON and
 the other way round.
 
@@ -51,7 +51,7 @@ text: "prod" matches "production", "(555) 123-4567" contains "5551234".
     {"name": "Prod outages", "app": "slack", "textAll": ["prod", "down"]},
     {"name": "Calls from 47822", "call": "47822"}
   ],
-  "sound": "koto", "repeat": 1, "minVolumePercent": 24,
+  "sound": "koto", "repeat": 1, "alertVolumePercent": 24,
   "restoreVolume": true, "restoreDelay": 5, "wakeDuration": 10,
   "vibrate": false, "logging": true, "logRetentionHours": 12
 }

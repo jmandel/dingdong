@@ -22,7 +22,7 @@ DingDong shows me every change in plain English and changes nothing until I acce
   "rules": [ ...rules, see below... ],
   "sound": one of ${SoundManager.builtInSounds.joinToString(", ") { "\"${it.id}\"" }}, or "custom" (a sound file chosen on the phone),
   "repeat": times to play the sound, 1-5,
-  "minVolumePercent": the media volume is raised to at least this for the alert, 0-100,
+  "alertVolumePercent": the media volume the alert plays at, 0-100, whatever media was set to before,
   "restoreVolume": true to put the volume back afterwards,
   "restoreDelay": seconds to wait before restoring the volume, 0-10,
   "wakeDuration": seconds to keep the phone awake while alerting, 0-20,

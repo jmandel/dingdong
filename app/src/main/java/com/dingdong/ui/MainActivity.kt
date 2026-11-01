@@ -253,8 +253,8 @@ class MainActivity : ComponentActivity() {
   private fun setupAdvancedSettings() {
     // Load saved values
     val p = PolicyStore.policy
-    vb.seekMinVolume.progress = p.minVolumePercent
-    vb.textMinVolume.text = "${p.minVolumePercent}%"
+    vb.seekAlertVolume.progress = p.alertVolumePercent
+    vb.textAlertVolume.text = "${p.alertVolumePercent}%"
 
     vb.seekVolumeDelay.progress = p.restoreDelay
     vb.textVolumeDelay.text = "${p.restoreDelay}s"
@@ -280,13 +280,13 @@ class MainActivity : ComponentActivity() {
     updateLogRetentionText(p.logRetentionHours)
 
     // Set up seekbar listeners
-    vb.seekMinVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+    vb.seekAlertVolume.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
       override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-        vb.textMinVolume.text = "$progress%"
+        vb.textAlertVolume.text = "$progress%"
       }
       override fun onStartTrackingTouch(seekBar: SeekBar?) {}
       override fun onStopTrackingTouch(seekBar: SeekBar?) {
-        PolicyStore.update { it.copy(minVolumePercent = seekBar!!.progress) }
+        PolicyStore.update { it.copy(alertVolumePercent = seekBar!!.progress) }
       }
     })
 

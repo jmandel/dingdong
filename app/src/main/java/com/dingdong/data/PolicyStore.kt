@@ -38,7 +38,7 @@ object PolicyStore {
     policy.rules.firstOrNull { it.matchesNotification(pkg, appName.orEmpty(), title, content) }
 
   // Settings read by the alert pipeline.
-  fun getMinVolumePercent() = policy.minVolumePercent
+  fun getAlertVolumePercent() = policy.alertVolumePercent
   fun getVolumeRestoreDelay() = policy.restoreDelay
   fun getRepeatCount() = policy.repeat
   fun getWakeDuration() = policy.wakeDuration
@@ -93,7 +93,7 @@ object PolicyStore {
       rules = rules.distinctBy { it.name },
       sound = prefs.getString("selected_sound_id", "alarmed") ?: "alarmed",
       repeat = prefs.getInt("repeat_count", 1).coerceIn(1, 5),
-      minVolumePercent = prefs.getInt("min_volume_percent", 10),
+      alertVolumePercent = prefs.getInt("min_volume_percent", 10),
       restoreVolume = prefs.getBoolean("restore_volume", true),
       restoreDelay = prefs.getInt("volume_restore_delay", 3),
       wakeDuration = prefs.getInt("wake_duration", 7),
