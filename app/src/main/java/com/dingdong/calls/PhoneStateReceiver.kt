@@ -9,6 +9,7 @@ import android.provider.CallLog
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.dingdong.data.PolicyStore
+import com.dingdong.data.Quiet
 import com.dingdong.media.AlertOrchestrator
 import com.dingdong.data.EventLogger
 import kotlinx.coroutines.*
@@ -62,21 +63,20 @@ class PhoneStateReceiver : BroadcastReceiver() {
   private fun handleIncoming(ctx: Context, raw: String, source: String) {
     val number = raw.filterNot { it.isWhitespace() }
 
-    val matched = PolicyStore.phoneMatches(number)
-    val triggered = matched
+    val rule = PolicyStore.matchingCallRule(number)
+    val decision = Quiet.decide(PolicyStore.policy, rule, if (rule != null) Quiet.current(ctx) else null)
 
-    // Log the event
     EventLogger.logEvent(
       context = ctx,
       type = "call",
       source = number,
       content = "Incoming call ($source)",
-      matched = matched,
-      triggered = triggered,
-      matchDetails = if (matched) "Phone number matched filters" else "No match"
+      matched = rule != null,
+      triggered = decision.alert,
+      matchDetails = decision.details
     )
 
-    if (triggered) {
+    if (decision.alert) {
       AlertOrchestrator.trigger(ctx.applicationContext, reason = "CALL", label = number)
     }
   }

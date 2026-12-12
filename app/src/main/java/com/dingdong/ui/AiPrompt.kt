@@ -28,9 +28,10 @@ DingDong shows me every change in plain English and changes nothing until I acce
   "wakeDuration": seconds to keep the phone awake while alerting, 0-20,
   "vibrate": true to also vibrate,
   "logging": true to keep a log of notifications and calls seen,
-  "logRetentionHours": how long to keep the log, 0-168
+  "logRetentionHours": how long to keep the log, 0-168,
+  "quietDuringDnd": true to hold alerts back while Do Not Disturb is on (Bedtime mode and other modes turn it on); optional, default true
 }
-Every key is required; unknown keys are rejected.
+Every key except quietDuringDnd is required; unknown keys are rejected.
 
 A rule alerts when every field it sets matches; DingDong alerts when any rule that's on matches. Matching ignores case, spaces and punctuation, and a word matches anywhere inside longer text ("prod" matches "production").
   "name": required, unique, shown to me
@@ -40,13 +41,14 @@ A rule alerts when every field it sets matches; DingDong alerts when any rule th
   "textAny": list; the title or text must contain at least one
   "textAll": list; the title or text must contain all of them
   "call": digits; instead of notifications, the rule matches incoming calls whose number contains these. A call rule has no other match fields.
+  "evenDuringDnd": true to alert even while quietDuringDnd holds other alerts back (default false); for the few things that should wake me
 A notification rule needs at least one of app, from, textAny or textAll.
 
 Examples:
   {"name": "Carrie on Signal", "app": "signal", "from": ["carrie", "caroline"]}
   {"name": "Prod outages", "app": "slack", "textAll": ["prod", "down"]}
   {"name": "Anything urgent", "textAny": ["urgent", "emergency"]}
-  {"name": "Calls from the school", "call": "6085551234"}
+  {"name": "Calls from the school", "call": "6085551234", "evenDuringDnd": true}
 
 ## My current policy
 

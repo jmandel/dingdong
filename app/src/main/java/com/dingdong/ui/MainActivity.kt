@@ -271,6 +271,9 @@ class MainActivity : ComponentActivity() {
     vb.checkRestoreVolume.setOnCheckedChangeListener(null)
     vb.checkRestoreVolume.isChecked = p.restoreVolume
     vb.checkRestoreVolume.setOnCheckedChangeListener { _, on -> PolicyStore.update { it.copy(restoreVolume = on) } }
+    vb.checkQuietDuringDnd.setOnCheckedChangeListener(null)
+    vb.checkQuietDuringDnd.isChecked = p.quietDuringDnd
+    vb.checkQuietDuringDnd.setOnCheckedChangeListener { _, on -> PolicyStore.update { it.copy(quietDuringDnd = on) } }
 
     // Logging settings
     vb.checkEnableLogging.setOnCheckedChangeListener(null)

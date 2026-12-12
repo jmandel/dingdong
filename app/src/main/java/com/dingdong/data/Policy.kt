@@ -20,6 +20,8 @@ data class Policy(
   val vibrate: Boolean = true,
   val logging: Boolean = true,
   val logRetentionHours: Int = 24,
+  /** Hold alerts while Do Not Disturb is on, which Bedtime and other modes turn on. */
+  val quietDuringDnd: Boolean = true,
 ) {
   /**
    * One alert rule. A notification rule fires when every field it sets
@@ -39,6 +41,8 @@ data class Policy(
     val textAll: List<String> = emptyList(),
     /** Digits that must appear in an incoming caller's number. */
     val call: String? = null,
+    /** Alert even while Do Not Disturb holds other alerts back. */
+    val evenDuringDnd: Boolean = false,
   ) {
     val isCall get() = call != null
 
@@ -58,12 +62,13 @@ data class Policy(
 
     /** Plain-English summary, e.g. "Signal notifications from carrie or caroline". */
     fun describe(): String {
-      if (call != null) return "calls from numbers containing $call"
+      val dnd = if (evenDuringDnd) ", even during Do Not Disturb" else ""
+      if (call != null) return "calls from numbers containing $call$dnd"
       val parts = mutableListOf((app?.let { "$it notifications" } ?: "notifications from any app"))
       if (from.isNotEmpty()) parts += "from ${from.joinToString(" or ")}"
       if (textAny.isNotEmpty()) parts += "mentioning ${textAny.joinToString(" or ")}"
       if (textAll.isNotEmpty()) parts += "mentioning all of ${textAll.joinToString(", ")}"
-      return parts.joinToString(" ")
+      return parts.joinToString(" ") + dnd
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -74,6 +79,7 @@ data class Policy(
       if (textAny.isNotEmpty()) put("textAny", JSONArray(textAny))
       if (textAll.isNotEmpty()) put("textAll", JSONArray(textAll))
       call?.let { put("call", it) }
+      if (evenDuringDnd) put("evenDuringDnd", true)
     }
   }
 
@@ -89,6 +95,7 @@ data class Policy(
     put("vibrate", vibrate)
     put("logging", logging)
     put("logRetentionHours", logRetentionHours)
+    put("quietDuringDnd", quietDuringDnd)
   }
 
   fun toJsonString(): String = toJson().toString(2)
@@ -120,6 +127,7 @@ data class Policy(
     setting("Vibrate", vibrate, next.vibrate, onOff)
     setting("Event log", logging, next.logging, onOff)
     setting("Keep log for", logRetentionHours, next.logRetentionHours) { "${it}h" }
+    setting("Stay quiet during Do Not Disturb", quietDuringDnd, next.quietDuringDnd, onOff)
     return out
   }
 
@@ -128,14 +136,16 @@ data class Policy(
 
     private val TOP_KEYS = setOf("version", "rules", "sound", "repeat", "alertVolumePercent", "restoreVolume",
       "restoreDelay", "wakeDuration", "vibrate", "logging", "logRetentionHours")
-    private val RULE_KEYS = setOf("name", "enabled", "app", "from", "textAny", "textAll", "call")
+    /** Settings added later; a policy without them gets the default. */
+    private val OPTIONAL_TOP_KEYS = setOf("quietDuringDnd")
+    private val RULE_KEYS = setOf("name", "enabled", "app", "from", "textAny", "textAll", "call", "evenDuringDnd")
 
     /** Parses and strictly validates a policy; throws [IllegalArgumentException] saying what's wrong. */
     fun parse(json: String): Policy {
       val o = try { JSONObject(json) } catch (e: JSONException) { throw IllegalArgumentException("Not valid JSON: ${e.message}") }
       // Policies saved before the minimum became a fixed alert volume
       if (o.has("minVolumePercent") && !o.has("alertVolumePercent")) o.put("alertVolumePercent", o.remove("minVolumePercent"))
-      (o.keys().asSequence().toSet() - TOP_KEYS).firstOrNull()?.let { bad("Unknown setting \"$it\"") }
+      (o.keys().asSequence().toSet() - TOP_KEYS - OPTIONAL_TOP_KEYS).firstOrNull()?.let { bad("Unknown setting \"$it\"") }
       (TOP_KEYS - o.keys().asSequence().toSet()).firstOrNull()?.let { bad("Missing \"$it\"") }
       if (o.opt("version") != 1) bad("\"version\" must be 1")
       val arr = o.opt("rules") as? JSONArray ?: bad("\"rules\" must be a list")
@@ -155,6 +165,7 @@ data class Policy(
         vibrate = bool(o, "vibrate"),
         logging = bool(o, "logging"),
         logRetentionHours = int(o, "logRetentionHours", 0..168),
+        quietDuringDnd = if (o.has("quietDuringDnd")) bool(o, "quietDuringDnd") else true,
       )
     }
 
@@ -179,6 +190,7 @@ data class Policy(
         textAny = list(r, "textAny"),
         textAll = list(r, "textAll"),
         call = if (r.has("call")) str(r, "call") else null,
+        evenDuringDnd = if (r.has("evenDuringDnd")) bool(r, "evenDuringDnd") else false,
       )
       if (rule.call != null) {
         if (normalize(rule.call).isEmpty()) bad("“$name”: \"call\" needs digits")
