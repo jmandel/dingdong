@@ -30,8 +30,9 @@ object PolicyStore {
 
   fun update(change: (Policy) -> Policy) = save(change(policy))
 
-  fun phoneMatches(number: String?): Boolean =
-    number != null && policy.rules.any { it.matchesCall(number) }
+  /** The first enabled call rule this number satisfies, if any. */
+  fun matchingCallRule(number: String): Policy.Rule? =
+    policy.rules.firstOrNull { it.matchesCall(number) }
 
   /** The first enabled rule this notification satisfies, if any. */
   fun matchingRule(pkg: String, appName: String?, title: String, content: String): Policy.Rule? =

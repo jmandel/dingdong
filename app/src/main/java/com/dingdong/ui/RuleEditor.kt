@@ -41,6 +41,12 @@ object RuleEditor {
     val any = field("Mentions any of", "urgent, asap", rule?.textAny.orEmpty().joinToString(", "))
     val all = field("Mentions all of", "prod, down", rule?.textAll.orEmpty().joinToString(", "))
     val call = field("Or instead: calls from numbers containing", "47822", rule?.call.orEmpty(), digits = true)
+    val evenDuringDnd = SwitchCompat(ctx).apply {
+      text = "Alert even during Do Not Disturb and Bedtime"
+      isChecked = rule?.evenDuringDnd ?: false
+      setPadding(0, pad / 2, 0, 0)
+    }
+    form.addView(evenDuringDnd)
 
     val builder = AlertDialog.Builder(ctx)
       .setTitle(if (rule == null) "New rule" else "Edit rule")
@@ -62,6 +68,7 @@ object RuleEditor {
           app = app.text.toString().trim().ifEmpty { null },
           from = list(from), textAny = list(any), textAll = list(all),
           call = call.text.toString().trim().ifEmpty { null },
+          evenDuringDnd = evenDuringDnd.isChecked,
         )
         val current = PolicyStore.policy
         val rules = if (rule == null) current.rules + edited

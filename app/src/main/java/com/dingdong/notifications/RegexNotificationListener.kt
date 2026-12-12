@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.dingdong.data.PolicyStore
+import com.dingdong.data.Quiet
 import com.dingdong.media.AlertOrchestrator
 import com.dingdong.data.EventLogger
 
@@ -35,23 +36,22 @@ class RegexNotificationListener : NotificationListenerService() {
 
     val rule = if (content.isBlank()) null
       else PolicyStore.matchingRule(sbn.packageName, appDisplayName, title, content)
-    val matched = rule != null
-    val triggered = matched
+    // Held back in Do Not Disturb, the notification is left to the system as usual.
+    val decision = Quiet.decide(PolicyStore.policy, rule, if (rule != null) Quiet.current(this) else null)
 
-    // Log the event
     if (content.isNotBlank()) {
       EventLogger.logEvent(
         context = this,
         type = "notification",
         source = appDisplayName ?: sbn.packageName,
         content = content,
-        matched = matched,
-        triggered = triggered,
-        matchDetails = if (rule != null) "Rule: ${rule.name}" else "No match"
+        matched = rule != null,
+        triggered = decision.alert,
+        matchDetails = decision.details
       )
     }
 
-    if (triggered) {
+    if (decision.alert) {
       AlertOrchestrator.trigger(applicationContext, reason = "NOTIFICATION",
         label = "${appDisplayName ?: sbn.packageName}: $title")
     }

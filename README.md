@@ -6,6 +6,8 @@ Break through silent mode for important calls and notifications on Android.
 
 - **Breakthrough Silent Mode**: Plays custom alert sounds even when phone is on silent/vibrate
 - **Alert rules**: Match notifications by app, sender and words, and calls by number
+- **Quiet at night**: No alerts while Do Not Disturb or Bedtime mode is on, except
+  from rules marked to alert even then
 - **Policy as data**: All settings are one JSON policy, edited in the app or by any AI chat app
 - **36 Built-in Sounds**: High-quality notification sounds from the akx/Notifications collection
 - **Custom Sounds**: Add your own MP3 files
@@ -40,6 +42,8 @@ that's on matches.
 | `textAll` | the title or text contains all of these |
 | `call` | an incoming caller's number contains these digits (call rules have no other match fields) |
 
+`"evenDuringDnd": true` on a rule lets it alert even during Do Not Disturb (see below).
+
 Matching ignores case, spaces and punctuation, and finds words inside longer
 text: "prod" matches "production", "(555) 123-4567" contains "5551234".
 
@@ -49,13 +53,26 @@ text: "prod" matches "production", "(555) 123-4567" contains "5551234".
   "rules": [
     {"name": "Carrie on Signal", "app": "signal", "from": ["carrie", "caroline"]},
     {"name": "Prod outages", "app": "slack", "textAll": ["prod", "down"]},
-    {"name": "Calls from 47822", "call": "47822"}
+    {"name": "Calls from 47822", "call": "47822", "evenDuringDnd": true}
   ],
   "sound": "koto", "repeat": 1, "alertVolumePercent": 24,
   "restoreVolume": true, "restoreDelay": 5, "wakeDuration": 10,
-  "vibrate": false, "logging": true, "logRetentionHours": 12
+  "vibrate": false, "logging": true, "logRetentionHours": 12,
+  "quietDuringDnd": true
 }
 ```
+
+### Quiet during Do Not Disturb
+
+With `quietDuringDnd` on (the default; a policy without it counts as on),
+DingDong plays nothing while Do Not Disturb is on, and the phone handles the
+notification or call as it normally would. Pixel Bedtime mode, Flip to Shhh
+and scheduled modes all work by turning Do Not Disturb on, so they count too;
+Android doesn't tell other apps which mode did it, so the log just says
+"quiet: Do Not Disturb on (priority only)" and so on. Held alerts show in the
+event log as matched with no alert. Rules with `evenDuringDnd` still alert.
+A mode set to let every notification through may not turn Do Not
+Disturb on, and then isn't noticed.
 
 Ongoing notifications, media players and group summaries (Signal's "Most
 recent from: Carrie") are never matched.
