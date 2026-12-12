@@ -6,7 +6,7 @@ import android.content.Intent;
 import android.media.browse.MediaBrowser;
 import android.util.Log;
 
-/** adb shell am broadcast -n com.jmandel.nightstand/.DebugReceiver --es id <mediaId>  (logs a browse node) */
+/** adb shell am broadcast -n com.jmandel.nightstand/.DebugReceiver --es id <mediaId> [--ei page N]  (logs a browse node) */
 public class DebugReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -23,10 +23,10 @@ public class DebugReceiver extends BroadcastReceiver {
             pending.finish();
         };
         h.postDelayed(timeout, 8000);
-        p.connect(controller -> {
+        p.connect().thenAccept(controller -> {
             String target = id != null ? id : p.browser().getRoot();
             Log.i(Podcasts.TAG, "dump " + target + " state=" + controller.getPlaybackState());
-            p.children(target, items -> {
+            p.children(target, intent.getIntExtra("page", 0)).thenAccept(items -> {
                 for (MediaBrowser.MediaItem it : items) Log.i(Podcasts.TAG, "  " + Podcasts.describe(it));
                 Log.i(Podcasts.TAG, "dump done (" + items.size() + ")");
                 h.removeCallbacks(timeout);

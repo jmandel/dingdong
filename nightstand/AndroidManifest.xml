@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.jmandel.nightstand">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36" />
-    <!-- Read AntennaPod's database export in Documents; grant via
-         adb shell appops set com.jmandel.nightstand MANAGE_EXTERNAL_STORAGE allow -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Download the English handwriting model on first use. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- List paired headphones in settings. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Optional: lets the setup checklist fix the screensaver/low-light settings itself;
@@ -13,7 +10,8 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
     <queries>
-        <package android:name="de.danoeh.antennapod" />
+        <package android:name="dev.mandel.antennapod" />
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
 
     <application
@@ -42,6 +40,8 @@
                 <data android:scheme="nightstand" android:host="policy" />
             </intent-filter>
         </activity>
+        <activity android:name=".LetterTrainingActivity" android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <activity android:name=".PreviewActivity" android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen" />
 

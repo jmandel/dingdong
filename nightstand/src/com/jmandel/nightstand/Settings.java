@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * The whole Nightstand policy as one JSON object, stored in SharedPreferences.
  * The settings screen edits it field by field, and it can also be copied out
- * and pasted back whole (e.g. after a language model proposes changes).
+ * and imported from a settings link (e.g. after a language model proposes changes).
  * {@link #FIELDS} is the single description of every field: defaults,
  * validation, the AI prompt and the change review all come from it.
  */
@@ -198,7 +198,7 @@ class Settings {
         p.edit().putString("policy", policy.toString()).apply();
     }
 
-    /** The policy as pretty JSON, tagged so a pasted copy can be recognized. */
+    /** The policy as pretty JSON, tagged with its kind and version. */
     String toJson() {
         JSONObject out = new JSONObject();
         put(out, "kind", KIND);
@@ -212,7 +212,7 @@ class Settings {
     }
 
     /**
-     * A full policy from pasted JSON, or null with the problems added to
+     * A full policy from proposed JSON, or null with the problems added to
      * errors. Fields left out keep their current values; unknown fields are
      * errors so a typo can't silently do nothing.
      */

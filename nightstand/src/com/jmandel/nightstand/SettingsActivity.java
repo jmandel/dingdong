@@ -13,9 +13,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.media.AudioManager;
 import android.media.browse.MediaBrowser;
-import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
 import android.provider.Settings.Secure;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -32,7 +30,6 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -50,8 +47,6 @@ public class SettingsActivity extends Activity {
     private LinearLayout root, checklist;
     private Switch useDream, autoPlay;
     private NightView preview;
-    /** The last clipboard text offered for review, so a discarded proposal isn't offered again. */
-    private String offeredClip;
     private int pad;
 
     @Override
@@ -69,8 +64,11 @@ public class SettingsActivity extends Activity {
         text("Nightstand", 26, true);
         text("A screensaver for sleepless nights: turn on your headphones and a podcast starts "
                 + "quietly through them. Tap to pause, double-tap to skip ahead, triple-tap to go "
-                + "back, drag sideways for volume, long-press to leave. Never plays out loud, never vibrates.", 14, false);
+                + "back. Write anywhere on the screen with one finger to pause the podcast and search. Flick left to erase one letter. Swipe inward from either side edge to exit. For volume, hold still for half a second, then slide right for louder or left for quieter. Tap during a show’s name or within one second after it ends to select it through your headphones. Never plays out loud, never vibrates.", 14, false);
 
+        button("Try Nightstand now", () -> startActivity(new Intent(this, PreviewActivity.class)
+                .putExtra(PreviewActivity.INTERACTIVE, true)));
+        button("Practice handwriting", () -> startActivity(new Intent(this, LetterTrainingActivity.class)));
         heading("Behavior");
         useDream = toggle("Nightstand screensaver",
                 "When off, the phone goes back to Android's usual clock.",
@@ -103,17 +101,10 @@ public class SettingsActivity extends Activity {
 
         heading("Copy or change everything at once");
         text("All of these settings are one block of text. Copy a prompt for an AI chat app, tell it "
-                + "what you want, and copy its reply (or tap the link it gives you): Nightstand shows "
-                + "the changes before applying them.", 13, false).setAlpha(0.6f);
+                + "what you want, and tap the settings link in its reply to review the changes.", 13, false).setAlpha(0.6f);
         button("Copy prompt for AI", () -> copy("Nightstand prompt", PolicyTransfer.prompt(settings),
                 "Prompt copied. Paste it into your AI app."));
         button("Copy settings only", () -> copy("Nightstand settings", settings.toJson(), "Settings copied."));
-        button("Paste proposed settings", () -> {
-            CharSequence clip = clipboardText();
-            JSONObject o = PolicyTransfer.find(clip);
-            if (o == null) toast("No Nightstand settings on the clipboard.");
-            else review(o);
-        });
 
         heading("Setup");
         checklist = new LinearLayout(this);
@@ -123,14 +114,7 @@ public class SettingsActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, 1);
         }
-        offeredClip = state == null ? null : state.getString("offeredClip");
         if (state == null) reviewLink(getIntent());
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        out.putString("offeredClip", offeredClip);
     }
 
     @Override
@@ -145,22 +129,6 @@ public class SettingsActivity extends Activity {
         JSONObject o = PolicyTransfer.fromLink(intent.getData());
         if (o == null) toast("That link doesn't contain readable Nightstand settings.");
         else review(o);
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean focused) {
-        super.onWindowFocusChanged(focused);
-        if (!focused) return;
-        // Android only lets the focused app read the clipboard, so check here
-        // rather than in onResume: offer a proposal copied from an AI reply.
-        CharSequence clip = clipboardText();
-        if (clip == null || clip.toString().equals(offeredClip)) return;
-        JSONObject o = PolicyTransfer.find(clip);
-        if (o == null) return;
-        offeredClip = clip.toString();
-        List<String> errors = new ArrayList<>();
-        JSONObject proposed = settings.parse(o, errors);
-        if (proposed == null || !settings.changes(proposed).isEmpty()) review(o);
     }
 
     // --- Clock -------------------------------------------------------------
@@ -219,15 +187,8 @@ public class SettingsActivity extends Activity {
 
     // --- Policy as text ----------------------------------------------------
 
-    private CharSequence clipboardText() {
-        ClipData clip = getSystemService(ClipboardManager.class).getPrimaryClip();
-        if (clip == null || clip.getItemCount() == 0) return null;
-        return clip.getItemAt(0).coerceToText(this);
-    }
-
     private void copy(String label, String text, String done) {
         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(label, text));
-        offeredClip = text;  // don't offer our own copy back as a proposal
         toast(done);
     }
 
@@ -328,28 +289,32 @@ public class SettingsActivity extends Activity {
         } catch (SecurityException e) {
             // No BLUETOOTH_CONNECT yet; the current choice still shows.
         }
-        picker(names, settings.headphones(), v -> settings.set("headphones", v));
+        picker(names, settings.headphones(), android.R.layout.simple_spinner_item, v -> settings.set("headphones", v));
         text("Only plays when these are the Bluetooth media output.", 13, false);
     }
 
     private void podcastPicker() {
         List<String> names = new ArrayList<>();
-        Spinner spinner = picker(names, settings.podcast(), v -> settings.set("podcast", v));
+        Spinner spinner = picker(names, settings.podcast(), R.layout.handwriting_choice, v -> settings.set("podcast", v));
         TextView note = text("Loading your AntennaPod subscriptions…", 13, false);
         Podcasts podcasts = new Podcasts(this);
-        podcasts.connect(c -> podcasts.children("subscriptions", feeds -> {
+        podcasts.connect().thenCompose(c -> podcasts.children("subscriptions")).thenAccept(feeds -> {
             List<String> titles = new ArrayList<>();
             for (MediaBrowser.MediaItem f : feeds) titles.add(String.valueOf(f.getDescription().getTitle()));
             titles.sort(String.CASE_INSENSITIVE_ORDER);
-            fill(spinner, titles, settings.podcast());
+            fill(spinner, titles, settings.podcast(), R.layout.handwriting_choice);
             note.setText("Plays the newest unfinished episode with enough time left.");
             podcasts.disconnect();
-        }));
+        }).exceptionally(error -> {
+            note.setText("Couldn’t load AntennaPod subscriptions.");
+            podcasts.disconnect();
+            return null;
+        });
     }
 
-    private Spinner picker(List<String> options, String current, java.util.function.Consumer<String> onPick) {
+    private Spinner picker(List<String> options, String current, int row, java.util.function.Consumer<String> onPick) {
         Spinner s = new Spinner(this);
-        fill(s, options, current);
+        fill(s, options, current, row);
         s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
@@ -363,11 +328,11 @@ public class SettingsActivity extends Activity {
         return s;
     }
 
-    private void fill(Spinner s, List<String> options, String current) {
+    private void fill(Spinner s, List<String> options, String current, int row) {
         List<String> all = new ArrayList<>(options);
         if (!all.contains(current)) all.add(0, current);
-        ArrayAdapter<String> a = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, all);
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        ArrayAdapter<String> a = new ArrayAdapter<>(this, row, all);
+        a.setDropDownViewResource(row == android.R.layout.simple_spinner_item ? android.R.layout.simple_spinner_dropdown_item : row);
         s.setAdapter(a);
         s.setSelection(all.indexOf(current));
     }
@@ -418,26 +383,6 @@ public class SettingsActivity extends Activity {
         } else {
             check(false, null, "Nightstand isn't your screensaver",
                     "Turn on \"Use Nightstand as the screensaver\" above.", null, null);
-        }
-
-        boolean files = Environment.isExternalStorageManager();
-        check(files, "Can read AntennaPod's export", "Can't read AntennaPod's export",
-                "Needed to know which episodes you've finished.",
-                "Allow file access", () -> startActivity(new Intent(
-                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:" + getPackageName()))));
-
-        File export = AntennaPodExport.latestExport();
-        if (export == null) {
-            check(false, null, "No AntennaPod export in Documents",
-                    "Set AntennaPod → Settings → Import/Export → automatic database export to Documents.",
-                    null, null);
-        } else {
-            long days = (System.currentTimeMillis() - export.lastModified()) / 86_400_000L;
-            String age = days == 0 ? "from today" : days + " day" + (days == 1 ? "" : "s") + " old";
-            check(days <= 4, "Latest AntennaPod export is " + age,
-                    "Latest AntennaPod export is " + age + " (should refresh every 3 days)",
-                    export.getName(), null, null);
         }
 
         if (!canWrite) {

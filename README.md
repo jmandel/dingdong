@@ -129,8 +129,8 @@ Built with:
 
 [`nightstand/`](nightstand/) is a screensaver for sleepless nights: turn on the
 Bose headphones and the newest unfinished Spilled Milk episode starts quietly
-through them; tap to pause, double/triple-tap to skip ±30 s, drag sideways for
-volume (capped at 20%). See its README.
+through them. Tap to pause, double/triple-tap to skip ±30 s, or hold one finger
+still for half a second and slide sideways for volume (capped at 20% by default). See its README.
 
 ## License
 
